@@ -1,0 +1,56 @@
+
+name: Build AnimeWave iOS
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Prepare project
+        run: |
+          set -e
+          mkdir -p AnimeWave
+          cp AnimeWaveApp.swift AnimeWave/AnimeWaveApp.swift
+
+      - name: Generate Xcode project
+        run: |
+          set -e
+          xcodegen generate --spec project.yml
+          xcodebuild -list -project AnimeWave.xcodeproj
+
+      - name: Build iOS
+        run: |
+          set -e
+          xcodebuild \
+            -project AnimeWave.xcodeproj \
+            -scheme AnimeWave \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package IPA
+        run: |
+          set -e
+          mkdir -p Payload
+          cp -R build/DerivedData/Build/Products/Release-iphoneos/AnimeWave.app Payload/
+          zip -r AnimeWave.ipa Payload
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: AnimeWave-iOS
+          path: AnimeWave.ipa
