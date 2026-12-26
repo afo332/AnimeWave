@@ -1,25 +1,45 @@
-name: AnimeWave
-options:
-  deploymentTarget:
-    iOS: "17.0"
-  bundleIdPrefix: space.manus
-  createIntermediateGroups: true
-settings:
-  base:
-    SWIFT_VERSION: "5.0"
-targets:
-  AnimeWave:
-    type: application
-    platform: iOS
-    sources:
-      - path: AnimeWave
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: space.manus.animewave.t149794718275655
-        INFOPLIST_KEY_CFBundleDisplayName: AnimeWave
-        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        TARGETED_DEVICE_FAMILY: "1"
-    scheme:
-      gatherCoverageData: false
-      shared: true
+
+name: Build AnimeWave iOS
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Compile iOS app
+        run: |
+          xcodebuild \
+            -project AnimeWave.xcodeproj \
+            -scheme AnimeWave \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/DerivedData/Build/Products/Release-iphoneos/AnimeWave.app Payload/
+          zip -r AnimeWave.ipa Payload
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: AnimeWave-iOS
+          path: AnimeWave.ipa
